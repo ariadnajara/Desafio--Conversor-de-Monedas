@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversor de Monedas Nacional</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: linear-gradient(to right, #1f2a30, #0f1418);
+    color:white;
+    text-align:center;
+}
+
+h1{
+    margin-top:40px;
+    font-size:40px;
+}
+
+hr{
+    width:60%;
+    border:1px solid #2bc4d3;
+}
+
+.card{
+    background:#757d84;
+    width:350px;
+    margin:40px auto;
+    padding:30px;
+    border-radius:8px;
+}
+
+input, select{
+    width:100%;
+    padding:10px;
+    margin:10px 0;
+    border:none;
+    border-radius:5px;
+    font-size:16px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    margin-top:15px;
+    background:#22b8cf;
+    border:none;
+    border-radius:5px;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1aa3b8;
+}
+
+.resultado{
+    margin-top:20px;
+    font-size:18px;
+    font-weight:bold;
+}
+
+.grafico-container{
+    width:80%;
+    margin:40px auto;
+    background:white;
+    padding:20px;
+    border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Conversor de monedas Nacional</h1>
+<hr>
+
+<div class="card">
+    <h2>Pesos CLP</h2>
+
+    <input type="number" id="monto" placeholder="Ingrese el monto en CLP">
+
+    <label>Moneda a convertir:</label>
+    <select id="moneda">
+        <option value="">Seleccione moneda</option>
+        <option value="dolar">Dólar</option>
+        <option value="euro">Euro</option>
+        <option value="uf">UF</option>
+        <option value="utm">UTM</option>
+    </select>
+
+    <button onclick="convertir()">Buscar</button>
+
+    <div class="resultado" id="resultado">Resultado: ...</div>
+</div>
+
+<div class="grafico-container">
+    <canvas id="miGrafico"></canvas>
+</div>
+
+<script>
+
+let chart; // Variable global para destruir gráfico anterior
+
+async function convertir(){
+
+    const monto = document.getElementById("monto").value;
+    const moneda = document.getElementById("moneda").value;
+    const resultado = document.getElementById("resultado");
+
+    if(monto === "" || moneda === ""){
+        resultado.innerHTML = "Complete los campos";
+        return;
+    }
+
+    try{
+
+        // 🔹 Obtener valor actual
+        const res = await fetch(`https://mindicador.cl/api/${moneda}`);
+        const data = await res.json();
+
+        const valorActual = data.serie[0].valor;
+        const conversion = (monto / valorActual).toFixed(2);
+
+        resultado.innerHTML = `Resultado: ${conversion}`;
+
+        // 🔹 Tomar últimos 10 días
+        const ultimos10 = data.serie.slice(0,10).reverse();
+
+        const fechas = ultimos10.map(d => d.fecha.split("T")[0]);
+        const valores = ultimos10.map(d => d.valor);
+
+        generarGrafico(fechas, valores, moneda.toUpperCase());
+
+    }catch(error){
+        resultado.innerHTML = "Error al conectar con la API";
+        console.error(error);
+    }
+}
+
+function generarGrafico(fechas, valores, moneda){
+
+    const ctx = document.getElementById('miGrafico').getContext('2d');
+
+    if(chart){
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: fechas,
+            datasets: [{
+                label: `Historial últimos 10 días (${moneda})`,
+                data: valores,
+                borderColor: 'red',
+                backgroundColor: 'rgba(255,0,0,0.1)',
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive:true,
+            plugins:{
+                legend:{
+                    display:true
+                }
+            }
+        }
+    });
+}
+
+</script>
+
+</body>
+</html>
